@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <base target="_top">
+    <style>
+      body { font: 16px system-ui, sans-serif; color: #282820; background: #f8f7f2; margin: 0; }
+      main { max-width: 55rem; margin: auto; padding: 2rem 1rem; }
+      form { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1rem; }
+      label { display: grid; gap: .35rem; }
+      input, select, button { font: inherit; padding: .65rem; border: 1px solid #aaa69b; border-radius: .35rem; min-width: 0; }
+      button { grid-column: 1 / -1; justify-self: start; background: #334b37; color: white; cursor: pointer; }
+      ul { padding: 0; list-style: none; }
+      li { border-bottom: 1px solid #ddd9cb; padding: .65rem 0; overflow-wrap: anywhere; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Content Planner</h1>
+      <form id="post">
+        <label>หัวข้อ<input name="title" maxlength="200" required></label>
+        <label>วันที่เผยแพร่<input name="date" type="date" required></label>
+        <label>แพลตฟอร์ม<input name="platform" maxlength="80" required></label>
+        <label>สถานะ<select name="status">
+          <option value="Draft">ฉบับร่าง</option>
+          <option value="Planned">วางแผนแล้ว</option>
+          <option value="Published">เผยแพร่แล้ว</option>
+        </select></label>
+        <button type="submit">เพิ่มโพสต์</button>
+      </form>
+      <p id="message" role="status"></p>
+      <h2>รายการโพสต์</h2>
+      <ul id="posts"></ul>
+    </main>
+    <script>
+      const form = document.querySelector('#post');
+      const button = form.querySelector('button');
+      const message = document.querySelector('#message');
+      const posts = document.querySelector('#posts');
+      const labels = { Draft: 'ฉบับร่าง', Planned: 'วางแผนแล้ว', Published: 'เผยแพร่แล้ว' };
+
+      function showError(error) {
+        message.textContent = error.message;
+        button.disabled = false;
+      }
+
+      function refresh() {
+        google.script.run.withFailureHandler(showError).withSuccessHandler(rows => {
+          const items = (rows.length ? rows.map(([, title, date, platform, status]) =>
+            [title, date, platform, labels[status] || status].join(' · ')) : ['ยังไม่มีโพสต์']);
+          posts.replaceChildren(...items.map(text => {
+            const item = document.createElement('li');
+            item.textContent = text;
+            return item;
+          }));
+        }).listPosts();
+      }
+
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        button.disabled = true;
+        message.textContent = 'กำลังบันทึก…';
+        google.script.run.withFailureHandler(showError).withSuccessHandler(() => {
+          form.reset();
+          button.disabled = false;
+          message.textContent = 'บันทึกโพสต์แล้ว';
+          refresh();
+        }).addPost(Object.fromEntries(new FormData(form)));
+      });
+      refresh();
+    </script>
+  </body>
+</html>
